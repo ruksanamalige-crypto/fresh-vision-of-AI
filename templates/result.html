@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Inspection {{ result.inspection_id }} — FreshVision AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <a href="{{ url_for('index') }}" class="text-decoration-none text-forest small fw-semibold">
+      <i class="fa-solid fa-arrow-left me-1"></i> Back to Dashboard
+    </a>
+    <h2 class="fw-bold mt-1 mb-0">Inspection Report: {{ result.inspection_id }}</h2>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ result.pdf_url }}" class="btn btn-forest fw-semibold">
+      <i class="fa-solid fa-file-pdf me-1"></i> Download PDF
+    </a>
+    <a href="{{ url_for('download_csv') }}" class="btn btn-outline-success fw-semibold">
+      <i class="fa-solid fa-file-csv me-1"></i> Export CSV
+    </a>
+  </div>
+</div>
+
+{% if result.uncertainty_warning %}
+<div class="alert alert-warning border-0 shadow-sm mb-4">
+  <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ result.uncertainty_warning }}
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card fv-card border-0 rounded-4 shadow-sm h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="small text-muted">Predicted Classification</div>
+            <h3 class="fw-bold mb-0">{{ result.predicted_class }}</h3>
+          </div>
+          <span class="badge fs-6 px-3 py-2 rounded-pill {% if result.freshness|lower == 'fresh' %}bg-success{% else %}bg-danger{% endif %}">
+            {{ result.freshness }}
+          </span>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-sm-6 col-md-3">
+            <div class="fv-metric-box p-3 rounded-3">
+              <div class="small text-muted">Produce Type</div>
+              <div class="fw-bold">{{ result.produce_type }}</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-3">
+            <div class="fv-metric-box p-3 rounded-3">
+              <div class="small text-muted">Confidence</div>
+              <div class="fw-bold">{{ "%.2f"|format(result.confidence) }}%</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-3">
+            <div class="fv-metric-box p-3 rounded-3">
+              <div class="small text-muted">Quality Status</div>
+              <div class="fw-bold {% if result.quality_status == 'GOOD' %}text-success{% elif result.quality_status == 'POOR' %}text-danger{% else %}text-warning{% endif %}">
+                {{ result.quality_status }}
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-3">
+            <div class="fv-metric-box p-3 rounded-3">
+              <div class="small text-muted">Timestamp</div>
+              <div class="fw-bold small">{{ result.created_at }}</div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-3" />
+        <div class="small text-muted">
+          <strong>Original File:</strong> {{ result.original_filename }} &bull;
+          <strong>Note:</strong> Confidence indicates softmax probability across trained classes, not a calibrated food safety guarantee.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card fv-card border-0 rounded-4 shadow-sm h-100">
+      <div class="card-body p-4 d-flex flex-column justify-content-center align-items-center">
+        <div style="width: 180px; height: 180px;">
+          <canvas id="detailConfidenceChart" data-confidence="{{ result.confidence }}" data-freshness="{{ result.freshness }}"></canvas>
+        </div>
+        <div class="small text-muted mt-2">Model Confidence Score</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card fv-card border-0 rounded-4 shadow-sm">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-1"><i class="fa-solid fa-brain text-forest me-2"></i>Grad-CAM Side-by-Side Comparison</h5>
+    <p class="text-muted small mb-3">Visualizes regions of the produce surface contributing most strongly to the predicted class.</p>
+    <div class="row g-3 text-center">
+      <div class="col-md-4">
+        <div class="fv-gradcam-box p-3 rounded-4">
+          <img src="{{ result.original_url }}" alt="Original uploaded produce" class="img-fluid rounded-3 mb-2" />
+          <div class="fw-semibold small">Original Image</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fv-gradcam-box p-3 rounded-4">
+          <img src="{{ result.heatmap_url }}" alt="Grad-CAM heatmap" class="img-fluid rounded-3 mb-2" />
+          <div class="fw-semibold small">Grad-CAM Heatmap</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fv-gradcam-box p-3 rounded-4">
+          <img src="{{ result.overlay_url }}" alt="Grad-CAM overlay" class="img-fluid rounded-3 mb-2" />
+          <div class="fw-semibold small">Grad-CAM Overlay</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+# Core Deep Learning & Computer Vision
+tensorflow>=2.15.0,<2.19.0
+numpy>=1.26.0,<2.1.0
+opencv-python-headless>=4.9.0
+Pillow>=10.2.0
+
+# Data Science, Metrics & Visualization
+pandas>=2.2.0
+scikit-learn>=1.4.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# Web Backend
+Flask>=3.0.0
+Werkzeug>=3.0.0
+gunicorn>=22.0.0
+
+# PDF Report Generation
+reportlab>=4.1.0
+
+# Testing
+pytest>=8.0.0

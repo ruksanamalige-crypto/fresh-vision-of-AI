@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}About &amp; Architecture — FreshVision AI{% endblock %}
+
+{% block content %}
+<div class="fv-hero p-4 p-lg-5 rounded-4 mb-4 text-white shadow-sm">
+  <h1 class="fw-bold mb-2">About FreshVision AI</h1>
+  <p class="mb-0 text-white-75">
+    End-to-end automated food quality inspection combining Transfer Learning (EfficientNet-B0),
+    Grad-CAM Explainable AI, SQLite persistence, and ReportLab reporting.
+  </p>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card fv-card border-0 rounded-4 shadow-sm h-100">
+      <div class="card-body p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-layer-group text-forest me-2"></i>Deep Learning Architecture</h5>
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item px-0"><strong>Backbone:</strong> ImageNet-pretrained EfficientNet-B0 (224&times;224&times;3 RGB)</li>
+          <li class="list-group-item px-0"><strong>Classification Head:</strong> GlobalAveragePooling2D &rarr; BatchNormalization &rarr; Dropout &rarr; Dense(256, ReLU) &rarr; Dropout &rarr; 20-Class Softmax</li>
+          <li class="list-group-item px-0"><strong>Training Strategy:</strong> Stage 1 frozen transfer learning followed by Stage 2 low-LR fine-tuning of upper convolutional layers</li>
+          <li class="list-group-item px-0"><strong>Explainability:</strong> TensorFlow <code>GradientTape</code> Grad-CAM over final 4D convolutional feature maps</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card fv-card border-0 rounded-4 shadow-sm h-100">
+      <div class="card-body p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-line text-forest me-2"></i>Measured Test Evaluation</h5>
+        {% if eval_metrics %}
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="fv-metric-box p-3 rounded-3">
+                <div class="small text-muted">Test Accuracy</div>
+                <div class="fs-5 fw-bold text-success">{{ "%.2f"|format(eval_metrics.test_accuracy * 100) }}%</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="fv-metric-box p-3 rounded-3">
+                <div class="small text-muted">Weighted F1-Score</div>
+                <div class="fs-5 fw-bold text-forest">{{ "%.2f"|format(eval_metrics.weighted_f1_score * 100) }}%</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="fv-metric-box p-3 rounded-3">
+                <div class="small text-muted">Weighted Precision</div>
+                <div class="fs-5 fw-bold">{{ "%.2f"|format(eval_metrics.weighted_precision * 100) }}%</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="fv-metric-box p-3 rounded-3">
+                <div class="small text-muted">Test Samples</div>
+                <div class="fs-5 fw-bold">{{ eval_metrics.num_test_samples }}</div>
+              </div>
+            </div>
+          </div>
+          <div class="small text-muted">
+            Metrics loaded directly from <code>reports/evaluation/evaluation_metrics.json</code>.
+          </div>
+        {% else %}
+          <div class="alert alert-light border small mb-0">
+            <i class="fa-solid fa-circle-info me-1 text-forest"></i>
+            Evaluation has not been executed yet. After training, run <code>python -m model.evaluate</code> to generate
+            measured test accuracy, precision, recall, F1-score, confusion matrix, and training curves.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card fv-card border-0 rounded-4 shadow-sm">
+  <div class="card-body p-4">
+    <h5 class="fw-bold mb-2"><i class="fa-solid fa-apple-whole text-forest me-2"></i>Supported Produce Classes</h5>
+    {% if classes %}
+      <p class="small text-muted mb-3">Loaded dynamically from <code>model/class_names.json</code> ({{ classes|length }} classes):</p>
+      <div class="row g-2">
+        {% for c in classes %}
+          <div class="col-6 col-md-4 col-lg-3">
+            <div class="p-2 border rounded-3 small d-flex justify-content-between align-items-center">
+              <span>{{ c.display_name }}</span>
+              <span class="badge {% if c.freshness|lower == 'fresh' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">{{ c.freshness }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="small text-muted mb-0">
+        No trained <code>model/class_names.json</code> detected yet. When trained on your 20-class dataset
+        (Fresh/Rotten Apple, Banana, Orange, Mango, Grape, Tomato, Potato, Carrot, Cucumber, Bell Pepper),
+        the discovered classes will appear here automatically.
+      </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

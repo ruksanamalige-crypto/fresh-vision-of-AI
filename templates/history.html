@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Inspection History — FreshVision AI{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h2 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left text-forest me-2"></i>Inspection History</h2>
+    <p class="text-muted small mb-0">Persistent SQLite audit log of all analyzed produce samples.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('download_csv') }}" class="btn btn-forest btn-sm px-3 fw-semibold">
+      <i class="fa-solid fa-file-csv me-1"></i> Export CSV
+    </a>
+    {% if records %}
+    <button type="button" class="btn btn-outline-danger btn-sm px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#clearHistoryModal">
+      <i class="fa-solid fa-trash-can me-1"></i> Clear History
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Summary Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="fv-stat-card p-3 rounded-4">
+      <div class="small text-muted">Total Records</div>
+      <div class="fs-3 fw-bold">{{ stats.total_inspections }}</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="fv-stat-card p-3 rounded-4">
+      <div class="small text-muted">Fresh Detections</div>
+      <div class="fs-3 fw-bold text-success">{{ stats.fresh_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-4">
+    <div class="fv-stat-card p-3 rounded-4">
+      <div class="small text-muted">Rotten Detections</div>
+      <div class="fs-3 fw-bold text-danger">{{ stats.rotten_count }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="card fv-card border-0 rounded-4 shadow-sm">
+  <div class="card-body p-4">
+    <div class="row g-2 mb-3">
+      <div class="col-md-6">
+        <input type="search" id="historySearch" class="form-control" placeholder="Search by ID, produce type, or filename..." />
+      </div>
+      <div class="col-md-3">
+        <select id="historyConditionFilter" class="form-select">
+          <option value="all">All Conditions</option>
+          <option value="fresh">Fresh Only</option>
+          <option value="rotten">Rotten Only</option>
+        </select>
+      </div>
+    </div>
+
+    {% if records %}
+    <div class="table-responsive">
+      <table class="table align-middle" id="historyTable">
+        <thead class="table-light">
+          <tr>
+            <th>Preview</th>
+            <th>Inspection ID</th>
+            <th>Filename</th>
+            <th>Produce</th>
+            <th>Condition</th>
+            <th>Confidence</th>
+            <th>Quality Status</th>
+            <th>Date &amp; Time</th>
+            <th class="text-end">Reports</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          <tr data-condition="{{ r.freshness|lower }}" data-search="{{ (r.inspection_id ~ ' ' ~ r.original_filename ~ ' ' ~ r.produce_type ~ ' ' ~ r.predicted_class)|lower }}">
+            <td>
+              <img src="{{ r.original_url }}" alt="{{ r.produce_type }}" class="rounded-2 object-fit-cover" width="46" height="46" />
+            </td>
+            <td class="fw-semibold small">{{ r.inspection_id }}</td>
+            <td class="small">{{ r.original_filename }}</td>
+            <td>{{ r.produce_type }}</td>
+            <td>
+              <span class="badge {% if r.freshness|lower == 'fresh' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                {{ r.freshness }}
+              </span>
+            </td>
+            <td>{{ "%.2f"|format(r.confidence) }}%</td>
+            <td>
+              <span class="badge {% if r.quality_status == 'GOOD' %}bg-success{% elif r.quality_status == 'POOR' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                {{ r.quality_status }}
+              </span>
+            </td>
+            <td class="small text-muted">{{ r.created_at }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{{ r.detail_url }}" class="btn btn-sm btn-outline-secondary" title="View details">
+                <i class="fa-solid fa-eye"></i>
+              </a>
+              <a href="{{ r.pdf_url }}" class="btn btn-sm btn-outline-success" title="Download PDF">
+                <i class="fa-solid fa-file-pdf"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+      <i class="fa-solid fa-folder-open fs-1 text-muted mb-3"></i>
+      <h5 class="fw-bold">No Inspection Records Yet</h5>
+      <p class="text-muted small">Run an inspection on the dashboard to populate your audit history.</p>
+      <a href="{{ url_for('index') }}" class="btn btn-forest btn-sm px-4">Go to Dashboard</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Clear History Confirmation Modal -->
+<div class="modal fade" id="clearHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4 shadow">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i>Clear Inspection History</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to permanently delete all inspection records, uploaded previews, and generated Grad-CAM/PDF files?
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form action="{{ url_for('clear_history') }}" method="POST">
+          <button type="submit" class="btn btn-danger fw-semibold">Confirm Delete All</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

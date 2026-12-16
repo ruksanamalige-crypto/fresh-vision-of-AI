@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}FreshVision AI — Inspection Dashboard{% endblock %}
+
+{% block content %}
+<!-- Hero Header -->
+<section class="fv-hero p-4 p-lg-5 rounded-4 mb-4 text-white shadow-sm">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill fv-hero-pill mb-3">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>EfficientNet-B0 + Grad-CAM Explainable AI</span>
+      </div>
+      <h1 class="display-6 fw-bold mb-2">Intelligent Food Freshness Detection &amp; Quality Inspection</h1>
+      <p class="mb-0 text-white-75">
+        Upload fruit or vegetable imagery to identify the produce type, classify Fresh vs. Rotten condition,
+        inspect surface regions via Grad-CAM heatmaps, and export audit-ready PDF &amp; CSV reports.
+      </p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      {% if model_ready %}
+        <div class="fv-status-card d-inline-block text-start p-3 rounded-3">
+          <div class="small text-white-50 text-uppercase fw-semibold">Inference Engine</div>
+          <div class="d-flex align-items-center gap-2 mt-1">
+            <span class="fv-dot fv-dot-online"></span>
+            <span class="fw-bold">Model Loaded &amp; Ready</span>
+          </div>
+          <div class="small text-white-75 mt-1">Threshold: {{ confidence_threshold }}% &bull; {{ supported_classes|length }} Classes</div>
+        </div>
+      {% else %}
+        <div class="fv-status-card fv-status-warn d-inline-block text-start p-3 rounded-3">
+          <div class="small text-uppercase fw-semibold">Inference Engine</div>
+          <div class="d-flex align-items-center gap-2 mt-1">
+            <span class="fv-dot fv-dot-offline"></span>
+            <span class="fw-bold">Trained Model Required</span>
+          </div>
+          <div class="small mt-1">Place dataset in <code>dataset/</code> and run <code>python -m model.train</code>.</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if not model_ready %}
+<div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4">
+  <div class="d-flex align-items-start gap-3">
+    <i class="fa-solid fa-triangle-exclamation fs-4 mt-1"></i>
+    <div>
+      <h6 class="fw-bold mb-1">Model Not Yet Trained</h6>
+      <p class="mb-1 small">{{ model_error }}</p>
+      <div class="small text-muted">
+        Predictions remain disabled until <code>model/best_model.keras</code> and <code>model/class_names.json</code> exist.
+        No synthetic or hardcoded predictions are ever generated.
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Live Statistics Cards -->
+<section class="row g-3 mb-4" id="statsSection">
+  <div class="col-6 col-lg-3">
+    <div class="fv-stat-card p-3 rounded-4 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted small fw-semibold">Total Inspections</span>
+        <span class="fv-stat-icon bg-forest-soft text-forest"><i class="fa-solid fa-boxes-stacked"></i></span>
+      </div>
+      <div class="fs-2 fw-bold mt-2" id="statTotal">{{ stats.total_inspections }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="fv-stat-card p-3 rounded-4 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted small fw-semibold">Fresh Items</span>
+        <span class="fv-stat-icon bg-success-subtle text-success"><i class="fa-solid fa-circle-check"></i></span>
+      </div>
+      <div class="fs-2 fw-bold text-success mt-2" id="statFresh">{{ stats.fresh_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="fv-stat-card p-3 rounded-4 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted small fw-semibold">Rotten Items</span>
+        <span class="fv-stat-icon bg-danger-subtle text-danger"><i class="fa-solid fa-circle-xmark"></i></span>
+      </div>
+      <div class="fs-2 fw-bold text-danger mt-2" id="statRotten">{{ stats.rotten_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="fv-stat-card p-3 rounded-4 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted small fw-semibold">Latest Inspection</span>
+        <span class="fv-stat-icon bg-lime-soft text-forest"><i class="fa-solid fa-clock"></i></span>
+      </div>
+      <div class="fw-bold mt-2 text-truncate" id="statLatestClass">
+        {% if stats.latest_inspection %}
+          {{ stats.latest_inspection.predicted_class }}
+        {% else %}
+          No records yet
+        {% endif %}
+      </div>
+      <div class="small text-muted text-truncate" id="statLatestTime">
+        {% if stats.latest_inspection %}
+          {{ stats.latest_inspection.created_at }}
+        {% else %}
+          Upload an image to start
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Upload + Results Split -->
+<section class="row g-4 mb-4">
+  <!-- Upload Column -->
+  <div class="col-lg-5">
+    <div class="card fv-card border-0 rounded-4 shadow-sm h-100">
+      <div class="card-body p-4">
+        <h5 class="fw-bold mb-1"><i class="fa-solid fa-cloud-arrow-up text-forest me-2"></i>Upload Produce Image</h5>
+        <p class="text-muted small mb-3">Supports JPG, JPEG, and PNG images up to 10 MB.</p>
+
+        <form id="predictForm" action="{{ url_for('predict') }}" method="POST" enctype="multipart/form-data">
+          <div id="dropZone" class="fv-dropzone rounded-4 p-4 text-center mb-3" tabindex="0" role="button" aria-label="Drop produce image or click to browse">
+            <input type="file" id="imageInput" name="image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="d-none" required />
+            <div id="dropPrompt">
+              <div class="fv-upload-circle mx-auto mb-3">
+                <i class="fa-solid fa-camera-retro fs-3 text-forest"></i>
+              </div>
+              <p class="fw-semibold mb-1">Drag &amp; drop produce image here</p>
+              <p class="small text-muted mb-2">or click to browse from your device</p>
+              <span class="badge bg-light text-dark border">224 &times; 224 RGB Auto-Preprocessed</span>
+            </div>
+            <div id="previewWrapper" class="d-none">
+              <img id="imagePreview" src="#" alt="Selected produce preview" class="img-fluid rounded-3 fv-preview-img mb-2" />
+              <div class="small fw-semibold text-dark text-truncate" id="fileNameLabel"></div>
+              <div class="small text-muted" id="fileSizeLabel"></div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" id="analyzeBtn" class="btn btn-forest flex-grow-1 fw-semibold py-2" {% if not model_ready %}disabled{% endif %}>
+              <i class="fa-solid fa-wand-magic-sparkles me-2"></i>Analyze Freshness
+            </button>
+            <button type="button" id="clearPreviewBtn" class="btn btn-outline-secondary d-none" title="Clear selection">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <div id="loadingBar" class="mt-3 d-none">
+            <div class="d-flex justify-content-between small fw-semibold text-forest mb-1">
+              <span>Running EfficientNet-B0 &amp; Grad-CAM...</span>
+              <span>Processing</span>
+            </div>
+            <div class="progress" style="height: 8px;">
+              <div class="progress-bar progress-bar-striped progress-bar-animated bg-success" style="width: 100%"></div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Column -->
+  <div class="col-lg-7">
+    <div class="card fv-card border-0 rounded-4 shadow-sm h-100">
+      <div class="card-body p-4">
+        <div id="emptyResultState" class="text-center py-5">
+          <div class="fv-empty-icon mx-auto mb-3">
+            <i class="fa-solid fa-seedling fs-2 text-forest"></i>
+          </div>
+          <h5 class="fw-bold">Awaiting Produce Sample</h5>
+          <p class="text-muted small mx-auto" style="max-width: 420px;">
+            Upload an image of an apple, banana, orange, mango, grape, tomato, potato, carrot, cucumber,
+            or bell pepper to view real-time classification, confidence scoring, and Grad-CAM heatmaps.
+          </p>
+        </div>
+
+        <div id="resultPanel" class="d-none">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <span class="text-muted small text-uppercase fw-semibold" id="resInspectionId"></span>
+              <h4 class="fw-bold mb-0" id="resPredictedClass"></h4>
+            </div>
+            <span id="resFreshBadge" class="badge fs-6 px-3 py-2 rounded-pill"></span>
+          </div>
+
+          <div id="resUncertaintyAlert" class="alert alert-warning small d-none mb-3">
+            <i class="fa-solid fa-triangle-exclamation me-2"></i>
+            <span id="resUncertaintyText"></span>
+          </div>
+
+          <div class="row g-3 align-items-center mb-3">
+            <div class="col-md-7">
+              <div class="row g-2">
+                <div class="col-6">
+                  <div class="fv-metric-box p-3 rounded-3">
+                    <div class="small text-muted">Produce Type</div>
+                    <div class="fw-bold fs-6" id="resProduceType"></div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="fv-metric-box p-3 rounded-3">
+                    <div class="small text-muted">Freshness</div>
+                    <div class="fw-bold fs-6" id="resFreshness"></div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="fv-metric-box p-3 rounded-3">
+                    <div class="small text-muted">Confidence</div>
+                    <div class="fw-bold fs-6" id="resConfidence"></div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="fv-metric-box p-3 rounded-3">
+                    <div class="small text-muted">Quality Status</div>
+                    <div class="fw-bold fs-6" id="resQualityStatus"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="small text-muted mt-2">
+                <i class="fa-regular fa-clock me-1"></i> Inspected: <span id="resTimestamp"></span>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <div class="fv-chart-wrap p-2 rounded-3 bg-light">
+                <canvas id="confidenceChart" height="165"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top-3 Class Breakdown -->
+          <div class="mb-3">
+            <div class="small fw-semibold text-muted mb-2">Top Class Probabilities</div>
+            <div id="topPredictionsList" class="vstack gap-2"></div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <a id="downloadPdfBtn" href="#" class="btn btn-forest btn-sm px-3 fw-semibold">
+              <i class="fa-solid fa-file-pdf me-1"></i> Download PDF Report
+            </a>
+            <a href="{{ url_for('download_csv') }}" class="btn btn-outline-success btn-sm px-3 fw-semibold">
+              <i class="fa-solid fa-file-csv me-1"></i> Export CSV History
+            </a>
+            <a id="viewDetailBtn" href="#" class="btn btn-outline-secondary btn-sm px-3">
+              <i class="fa-solid fa-expand me-1"></i> Full Report View
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Grad-CAM Explainable AI Section -->
+<section id="gradcamSection" class="card fv-card border-0 rounded-4 shadow-sm mb-4 d-none">
+  <div class="card-body p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold mb-1"><i class="fa-solid fa-brain text-forest me-2"></i>Grad-CAM Visual Explanation</h5>
+        <p class="text-muted small mb-0">
+          Highlights surface regions influencing the EfficientNet-B0 prediction (visual interpretation aid, not proof of microbiological safety).
+        </p>
+      </div>
+      <span class="badge bg-forest-soft text-forest px-3 py-2">TensorFlow GradientTape</span>
+    </div>
+
+    <div class="row g-3 text-center">
+      <div class="col-md-4">
+        <div class="fv-gradcam-box p-3 rounded-4">
+          <img id="gradOrigImg" src="" alt="Original uploaded produce" class="img-fluid rounded-3 mb-2" />
+          <div class="fw-semibold small">Original Uploaded Image</div>
+          <div class="text-muted small">Preprocessed 224&times;224 RGB</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fv-gradcam-box p-3 rounded-4">
+          <img id="gradHeatmapImg" src="" alt="Grad-CAM heatmap" class="img-fluid rounded-3 mb-2" />
+          <div class="fw-semibold small">Grad-CAM Heatmap</div>
+          <div class="text-muted small">Warmer tones = higher class gradient</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fv-gradcam-box p-3 rounded-4">
+          <img id="gradOverlayImg" src="" alt="Grad-CAM overlay" class="img-fluid rounded-3 mb-2" />
+          <div class="fw-semibold small">Heatmap Overlay</div>
+          <div class="text-muted small">Spatial attribution on produce surface</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Recent Inspection History -->
+<section class="card fv-card border-0 rounded-4 shadow-sm">
+  <div class="card-body p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h5 class="fw-bold mb-0"><i class="fa-solid fa-table-list text-forest me-2"></i>Recent Inspections</h5>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('history') }}" class="btn btn-sm btn-outline-secondary">View All History</a>
+        <a href="{{ url_for('download_csv') }}" class="btn btn-sm btn-outline-success">
+          <i class="fa-solid fa-download me-1"></i> CSV
+        </a>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle mb-0" id="recentHistoryTable">
+        <thead class="table-light">
+          <tr>
+            <th>Inspection ID</th>
+            <th>Filename</th>
+            <th>Produce</th>
+            <th>Condition</th>
+            <th>Confidence</th>
+            <th>Status</th>
+            <th>Time</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="recentHistoryBody">
+          {% if recent_records %}
+            {% for row in recent_records %}
+            <tr>
+              <td class="fw-semibold small">{{ row.inspection_id }}</td>
+              <td class="small text-truncate" style="max-width: 160px;">{{ row.original_filename }}</td>
+              <td>{{ row.produce_type }}</td>
+              <td>
+                <span class="badge {% if row.freshness|lower == 'fresh' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                  {{ row.freshness }}
+                </span>
+              </td>
+              <td>{{ "%.2f"|format(row.confidence) }}%</td>
+              <td>
+                <span class="badge {% if row.quality_status == 'GOOD' %}bg-success{% elif row.quality_status == 'POOR' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                  {{ row.quality_status }}
+                </span>
+              </td>
+              <td class="small text-muted">{{ row.created_at }}</td>
+              <td class="text-end">
+                <a href="{{ row.detail_url }}" class="btn btn-sm btn-outline-secondary" title="View report"><i class="fa-solid fa-eye"></i></a>
+                <a href="{{ row.pdf_url }}" class="btn btn-sm btn-outline-success" title="Download PDF"><i class="fa-solid fa-file-pdf"></i></a>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr id="emptyHistoryRow">
+              <td colspan="8" class="text-center text-muted py-4">
+                No inspections recorded yet. Upload a produce image above to start inspecting.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

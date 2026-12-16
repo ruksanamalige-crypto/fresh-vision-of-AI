@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment
+.env
+
+# Runtime data & large assets
+uploads/*
+!uploads/.gitkeep
+static/generated/*
+!static/generated/.gitkeep
+reports/pdf/*
+!reports/pdf/.gitkeep
+reports/csv/*
+!reports/csv/.gitkeep
+reports/evaluation/*
+!reports/evaluation/.gitkeep
+database/*.db
+database/*.db-journal
+
+# Trained weights & datasets (track code, ignore large binaries unless desired)
+dataset/
+*.keras
+*.h5
+training_history.csv
+
+# Pytest
+.pytest_cache/
+.coverage
+
+# React Frontend
+frontend/node_modules/
+frontend/dist/
