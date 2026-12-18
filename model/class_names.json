@@ -1,0 +1,47 @@
+{
+  "num_classes": 6,
+  "classes": [
+    {
+      "index": 0,
+      "raw_name": "Fresh Apple",
+      "display_name": "Fresh Apple",
+      "produce_type": "Apple",
+      "freshness": "Fresh"
+    },
+    {
+      "index": 1,
+      "raw_name": "Fresh Banana",
+      "display_name": "Fresh Banana",
+      "produce_type": "Banana",
+      "freshness": "Fresh"
+    },
+    {
+      "index": 2,
+      "raw_name": "Fresh Strawberry",
+      "display_name": "Fresh Strawberry",
+      "produce_type": "Strawberry",
+      "freshness": "Fresh"
+    },
+    {
+      "index": 3,
+      "raw_name": "Rotten Apple",
+      "display_name": "Rotten Apple",
+      "produce_type": "Apple",
+      "freshness": "Rotten"
+    },
+    {
+      "index": 4,
+      "raw_name": "Rotten Banana",
+      "display_name": "Rotten Banana",
+      "produce_type": "Banana",
+      "freshness": "Rotten"
+    },
+    {
+      "index": 5,
+      "raw_name": "Rotten Strawberry",
+      "display_name": "Rotten Strawberry",
+      "produce_type": "Strawberry",
+      "freshness": "Rotten"
+    }
+  ]
+}

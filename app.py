@@ -34,6 +34,7 @@ from database.db import (
 from model.predict import FreshVisionPredictor, ModelNotReadyError
 from utils.reports import generate_csv_report, generate_pdf_report
 from utils.validators import UploadValidationError, validate_and_save_upload
+from utils.visual_analysis import analyze_visual_features
 
 
 def _wants_json_response() -> bool:
@@ -209,6 +210,7 @@ def create_app(
 
         stored_record = get_inspection(inspection_id, db_path=db_path) or record
         enriched = _enrich_record(stored_record, app.config)
+        enriched["visual_analysis"] = analyze_visual_features(saved_path)
         stats = get_dashboard_stats(db_path)
         if stats["latest_inspection"]:
             stats["latest_inspection"] = _enrich_record(stats["latest_inspection"], app.config)

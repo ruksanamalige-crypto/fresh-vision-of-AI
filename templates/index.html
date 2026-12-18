@@ -233,6 +233,43 @@
             <div id="topPredictionsList" class="vstack gap-2"></div>
           </div>
 
+          <!-- External Visual Analysis Cards -->
+          <div class="row g-2 mb-3" id="visualAnalysisCards">
+            <div class="col-sm-6">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted"><i class="fa-solid fa-palette me-1 text-forest"></i>Main &amp; Secondary Colour</div>
+                <div class="fw-semibold small" id="resColors">-</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted"><i class="fa-solid fa-shapes me-1 text-forest"></i>Fruit Shape</div>
+                <div class="fw-semibold small" id="resShape">-</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted"><i class="fa-solid fa-hand-dots me-1 text-forest"></i>External Surface</div>
+                <div class="fw-semibold small" id="resSurface">-</div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="p-2 px-3 rounded-3 bg-light border h-100">
+                <div class="small text-muted"><i class="fa-solid fa-magnifying-glass me-1 text-forest"></i>Visible Spots / Bruises</div>
+                <div class="fw-semibold small" id="resDefects">-</div>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="p-2 px-3 rounded-3 bg-light border">
+                <div class="small text-muted"><i class="fa-solid fa-circle-info me-1 text-forest"></i>Condition Summary</div>
+                <div class="small" id="resExplanation">-</div>
+                <div class="text-muted mt-1" style="font-size: 0.75rem;" id="resDisclaimer">
+                  External visual analysis only; internal freshness cannot be determined from external images alone.
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="d-flex flex-wrap gap-2">
             <a id="downloadPdfBtn" href="#" class="btn btn-forest btn-sm px-3 fw-semibold">
               <i class="fa-solid fa-file-pdf me-1"></i> Download PDF Report

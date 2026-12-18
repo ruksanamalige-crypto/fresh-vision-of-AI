@@ -15,6 +15,8 @@
   const toastArea = document.getElementById("toastArea");
 
   let confidenceChartInstance = null;
+  let selectedFile = null;
+  const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
   function showAlert(message, type = "danger") {
     if (!toastArea) return;
@@ -38,15 +40,34 @@
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 
-  function showPreview(file) {
-    if (!file) return;
-    const allowed = ["image/jpeg", "image/png"];
-    if (file.type && !allowed.includes(file.type)) {
+  function isValidImageFile(file) {
+    if (!file) return false;
+    const allowedTypes = ["image/jpeg", "image/png"];
+    const nameLower = (file.name || "").toLowerCase();
+    const hasAllowedExt =
+      nameLower.endsWith(".jpg") || nameLower.endsWith(".jpeg") || nameLower.endsWith(".png");
+    if (file.type && !allowedTypes.includes(file.type) && !hasAllowedExt) {
       showAlert("Unsupported file type. Please upload a JPG, JPEG, or PNG image.", "danger");
+      return false;
+    }
+    if (!file.type && !hasAllowedExt) {
+      showAlert("Unsupported file type. Please upload a JPG, JPEG, or PNG image.", "danger");
+      return false;
+    }
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      showAlert("File is too large. Maximum allowed size is 10 MB.", "danger");
+      return false;
+    }
+    return true;
+  }
+
+  function showPreview(file) {
+    if (!isValidImageFile(file)) {
       clearSelection();
       return;
     }
 
+    selectedFile = file;
     const reader = new FileReader();
     reader.onload = (e) => {
       if (imagePreview) imagePreview.src = e.target.result;
@@ -55,20 +76,35 @@
       dropPrompt?.classList.add("d-none");
       previewWrapper?.classList.remove("d-none");
       clearPreviewBtn?.classList.remove("d-none");
+      if (analyzeBtn) analyzeBtn.disabled = false;
+    };
+    reader.onerror = () => {
+      showAlert("Failed to read the selected image file.", "danger");
+      clearSelection();
     };
     reader.readAsDataURL(file);
   }
 
   function clearSelection() {
+    selectedFile = null;
     if (imageInput) imageInput.value = "";
     if (imagePreview) imagePreview.src = "#";
     dropPrompt?.classList.remove("d-none");
     previewWrapper?.classList.add("d-none");
     clearPreviewBtn?.classList.add("d-none");
+    if (analyzeBtn) analyzeBtn.disabled = true;
   }
 
+  // Prevent browser from opening dropped files outside the drop zone
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
+
   if (dropZone && imageInput) {
-    dropZone.addEventListener("click", () => imageInput.click());
+    dropZone.addEventListener("click", (e) => {
+      if (e.target !== imageInput) {
+        imageInput.click();
+      }
+    });
     dropZone.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -76,23 +112,40 @@
       }
     });
 
-    dropZone.addEventListener("dragover", (e) => {
+    dropZone.addEventListener("dragenter", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       dropZone.classList.add("drag-over");
     });
 
-    dropZone.addEventListener("dragleave", () => {
-      dropZone.classList.remove("drag-over");
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      dropZone.classList.add("drag-over");
+    });
+
+    dropZone.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!dropZone.contains(e.relatedTarget)) {
+        dropZone.classList.remove("drag-over");
+      }
     });
 
     dropZone.addEventListener("drop", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       dropZone.classList.remove("drag-over");
       const files = e.dataTransfer?.files;
       if (files && files.length > 0) {
-        const dt = new DataTransfer();
-        dt.items.add(files[0]);
-        imageInput.files = dt.files;
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(files[0]);
+          imageInput.files = dt.files;
+        } catch (_err) {
+          // Fallback: selectedFile variable still holds the dropped file
+        }
         showPreview(files[0]);
       }
     });
@@ -203,6 +256,21 @@
     }
     confidenceChartInstance = renderConfidenceDoughnut(chartCanvas, Number(result.confidence), result.freshness);
 
+    // Visual analysis cards
+    const va = result.visual_analysis || {};
+    const resColors = document.getElementById("resColors");
+    const resShape = document.getElementById("resShape");
+    const resSurface = document.getElementById("resSurface");
+    const resDefects = document.getElementById("resDefects");
+    const resExplanation = document.getElementById("resExplanation");
+    const resDisclaimer = document.getElementById("resDisclaimer");
+    if (resColors) resColors.textContent = va.main_color ? `${va.main_color} / ${va.secondary_color || va.main_color}` : "-";
+    if (resShape) resShape.textContent = va.shape || "-";
+    if (resSurface) resSurface.textContent = va.surface_condition || "-";
+    if (resDefects) resDefects.textContent = va.visible_defects || "-";
+    if (resExplanation) resExplanation.textContent = va.explanation || "-";
+    if (resDisclaimer && va.disclaimer) resDisclaimer.textContent = va.disclaimer;
+
     // Download / detail links
     document.getElementById("downloadPdfBtn").href = result.pdf_url;
     document.getElementById("viewDetailBtn").href = result.detail_url;
@@ -259,12 +327,14 @@
   if (predictForm) {
     predictForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!imageInput?.files || imageInput.files.length === 0) {
+      const fileToSend = selectedFile || (imageInput?.files && imageInput.files[0]) || null;
+      if (!fileToSend) {
         showAlert("Please select a JPG, JPEG, or PNG produce image before analyzing.", "warning");
         return;
       }
 
       const formData = new FormData(predictForm);
+      formData.set("image", fileToSend, fileToSend.name);
       if (analyzeBtn) analyzeBtn.disabled = true;
       loadingBar?.classList.remove("d-none");
       if (toastArea) toastArea.innerHTML = "";
